@@ -1,8 +1,46 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cp-ledger
+---
+# Namespace-wide ceiling so one workload cannot exhaust cluster capacity.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cp-ledger-quota
+  namespace: cp-ledger
+spec:
+  hard:
+    requests.cpu: "2"
+    requests.memory: 2Gi
+    limits.cpu: "4"
+    limits.memory: 4Gi
+    pods: "10"
+---
+# Default + bounds for any container that omits its own requests/limits.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: cp-ledger-limits
+  namespace: cp-ledger
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "1"
+        memory: 1Gi
+      defaultRequest:
+        cpu: "250m"
+        memory: 512Mi
+      max:
+        cpu: "2"
+        memory: 2Gi
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: ledger
-  namespace: default
+  namespace: cp-ledger
 spec:
   replicas: 2
   selector:
@@ -32,4 +70,16 @@ spec:
             requests: { cpu: "250m", memory: "512Mi" }
             limits: { cpu: "1", memory: "1Gi" }
           ports:
-            - containerPort: 8080
+            - containerPort: 8085
+          livenessProbe:
+            httpGet:
+              path: /api/v1/reports/healthz
+              port: 8085
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /api/v1/reports/healthz
+              port: 8085
+            initialDelaySeconds: 10
+            periodSeconds: 10

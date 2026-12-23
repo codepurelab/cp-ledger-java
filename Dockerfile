@@ -1,24 +1,23 @@
-# Build stage
-FROM maven:3.8.6-eclipse-temurin-11@sha256:e470a2f2b0d2e0e2a4a04f2ac1b6b3f0b5b6b6a5c4d3e2f1a0b9c8d7e6f5a4b3 AS build
+# Build stage — Java 17 toolchain, pinned by digest.
+FROM maven:3.9-eclipse-temurin-17@sha256:1a352420f7aba21f5ad08df31bab55f74c013fb491f1ae8ab1dd7ff9ed698584 AS build
 WORKDIR /build
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline
 COPY src ./src
 RUN mvn -B -q clean package -DskipTests
 
-# Runtime stage
-FROM eclipse-temurin:11.0.22_7-jre-jammy
+# Runtime stage — minimal Alpine JRE 17, pinned by digest (content trust). Alpine
+# carries far fewer OS-package CVEs than the Ubuntu (jammy) base this used before.
+FROM eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
 LABEL org.opencontainers.image.title="cp-ledger"
 LABEL org.opencontainers.image.source="https://gitlab.com/codepuretestall-group/cp-ledger-java"
 
 WORKDIR /app
 COPY --from=build /build/target/cp-ledger.jar /app/cp-ledger.jar
-RUN apt-get update \
- && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/* \
+RUN apk add --no-cache curl \
  && mkdir -p /var/lib/cp-ledger/reports \
- && groupadd --system --gid 10001 ledger \
- && useradd --system --uid 10001 --gid ledger --no-create-home ledger \
+ && addgroup -S -g 10001 ledger \
+ && adduser -S -D -H -u 10001 -G ledger ledger \
  && chown -R ledger:ledger /app /var/lib/cp-ledger
 
 # Credentials are injected at runtime from the platform secret store; nothing
