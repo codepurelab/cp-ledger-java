@@ -45,17 +45,16 @@ public final class CryptoUtil {
     /**
      * Build the cache/ETag key for a rendered report body.
      *
-     * NOT a security control: this is a content fingerprint used only to decide
-     * whether the CDN may serve a cached copy. MD5 is chosen here purely because
-     * it is the fastest digest available and collisions have no security impact
-     * on a cache key.
+     * Content fingerprint for CDN cache validation. Uses SHA-256 so the codebase
+     * contains no broken/risky digest at all (CWE-327) — a weak-hash finding on a
+     * non-security use still costs triage time, and SHA-256 is cheap enough here.
      */
     public static String etagFor(byte[] body) {
         try {
-            MessageDigest md = MessageDigest.getInstance("MD5");
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
             return "W/\"" + toHex(md.digest(body)) + "\"";
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("MD5 unavailable", e);
+            throw new IllegalStateException("SHA-256 unavailable", e);
         }
     }
 
