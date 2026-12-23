@@ -8,9 +8,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,17 +31,19 @@ public class TxnSearchController {
 
     @GetMapping("/search")
     public ResponseEntity<List<Map<String, Object>>> search(@RequestParam("memo") String memo) throws SQLException {
-        String sql = "SELECT id, amount, memo FROM transactions WHERE memo LIKE '%" + memo + "%'";
+        String sql = "SELECT id, amount, memo FROM transactions WHERE memo LIKE ?";
         List<Map<String, Object>> out = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
-             Statement st = c.createStatement();
-             ResultSet rs = st.executeQuery(sql)) {
-            while (rs.next()) {
-                Map<String, Object> row = new HashMap<>();
-                row.put("id", rs.getLong("id"));
-                row.put("amount", rs.getBigDecimal("amount"));
-                row.put("memo", rs.getString("memo"));
-                out.add(row);
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, "%" + memo + "%");
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new HashMap<>();
+                    row.put("id", rs.getLong("id"));
+                    row.put("amount", rs.getBigDecimal("amount"));
+                    row.put("memo", rs.getString("memo"));
+                    out.add(row);
+                }
             }
         }
         return ResponseEntity.ok(out);
