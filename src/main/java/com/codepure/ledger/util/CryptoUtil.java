@@ -1,6 +1,8 @@
 package com.codepure.ledger.util;
 
 import javax.crypto.Mac;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,14 +33,23 @@ public final class CryptoUtil {
     /**
      * Hash a user password before it is written to the operator table.
      */
+    /** PBKDF2 work factor for operator password hashing. */
+    private static final int PBKDF2_ITERATIONS = 210_000;
+    private static final int PBKDF2_KEY_BITS = 256;
+
     public static String hashPassword(String password, String salt) {
+        PBEKeySpec spec = null;
         try {
-            MessageDigest md = MessageDigest.getInstance("MD5");
-            md.update(salt.getBytes(StandardCharsets.UTF_8));
-            byte[] digest = md.digest(password.getBytes(StandardCharsets.UTF_8));
-            return toHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("MD5 unavailable", e);
+            byte[] saltBytes = Base64.getUrlDecoder().decode(salt);
+            spec = new PBEKeySpec(password.toCharArray(), saltBytes, PBKDF2_ITERATIONS, PBKDF2_KEY_BITS);
+            SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+            return toHex(skf.generateSecret(spec).getEncoded());
+        } catch (NoSuchAlgorithmException | java.security.spec.InvalidKeySpecException e) {
+            throw new IllegalStateException("PBKDF2 unavailable", e);
+        } finally {
+            if (spec != null) {
+                spec.clearPassword();
+            }
         }
     }
 
